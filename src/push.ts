@@ -15,22 +15,27 @@ export async function pushEnabled(userId: string) {
   return Boolean(await registration?.pushManager.getSubscription())
 }
 
-export async function enablePush(userId: string) {
+export async function enablePush(userId: string, registration: ServiceWorkerRegistration) {
   if (!publicKey || !liveAvailable || !pushSupported()) throw new Error('Öffne Ghosted als Homescreen-App und versuch es dort erneut.')
-  const permission = await Notification.requestPermission()
-  if (permission !== 'granted') throw new Error('Erlaube Benachrichtigungen in den Einstellungen deines Browsers oder Handys.')
-  const registration = await navigator.serviceWorker.getRegistration()
-  if (!registration?.active) throw new Error('Ghosted wird noch eingerichtet. Öffne die App erneut und versuch es noch einmal.')
+  if (Notification.permission === 'denied') throw new Error('Erlaube Benachrichtigungen in den Einstellungen deines Browsers oder Handys.')
 
   const base64 = publicKey.replace(/-/g, '+').replace(/_/g, '/')
   const applicationServerKey = Uint8Array.from(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')), char => char.charCodeAt(0))
-  const previous = await registration.pushManager.getSubscription()
-  const subscription = previous ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })
+  let subscription: PushSubscription
+  try {
+    // Safari requires the permission request to originate directly from the button gesture.
+    subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })
+  } catch (issue) {
+    if (Notification.permission !== 'granted' || issue instanceof DOMException && issue.name === 'NotAllowedError') {
+      throw new Error('Erlaube Benachrichtigungen in den Einstellungen deines Browsers oder Handys.')
+    }
+    throw new Error('Dieses Gerät konnte sich gerade nicht für Web-Push anmelden.')
+  }
   try {
     if (hosted) await hostedRequest('subscribe', { subscription: subscription.toJSON() })
     else if ((await db!.rpc('ghost_push_subscribe', { details: subscription.toJSON() })).error) throw new Error()
   } catch {
-    if (!previous) await subscription.unsubscribe()
+    await subscription.unsubscribe()
     throw new Error('Die Benachrichtigung konnte nicht eingerichtet werden.')
   }
   localStorage.setItem(savedAccount, userId)

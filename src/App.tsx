@@ -45,6 +45,7 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; tone: 'normal' | 'signal' } | null>(null)
   const [unread, setUnread] = useState(false)
   const [notifications, setNotifications] = useState(false)
+  const [pushRegistration, setPushRegistration] = useState<ServiceWorkerRegistration | null>(null)
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null)
   const [installed, setInstalled] = useState(() => matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -114,16 +115,19 @@ export default function App() {
 
   useEffect(() => {
     const user = session?.user.id
-    if (!user || panel !== 'push') return
+    if (!user || panel !== 'push' || !pushSupported()) return
     let active = true
-    void pushEnabled(user).then(value => {
+    void navigator.serviceWorker.ready.then(registration => {
+      if (active) setPushRegistration(registration)
+      return pushEnabled(user)
+    }).then(value => {
       if (active) setNotifications(value)
     }).catch(() => undefined)
     return () => { active = false }
   }, [session?.user.id, panel])
 
   async function togglePush() {
-    if (working || !session) return
+    if (working || !session || !pushRegistration) return
     setPanelError('')
     if (!pushSupported()) {
       setPanelError('Öffne Ghosted als Homescreen-App und aktiviere Benachrichtigungen dort.')
@@ -132,7 +136,7 @@ export default function App() {
     setWorking(true)
     try {
       if (notifications) await disablePush()
-      else await enablePush(session.user.id)
+      else await enablePush(session.user.id, pushRegistration)
       setNotifications(!notifications)
     } catch (issue) {
       setPanelError(issue instanceof Error ? issue.message : 'Benachrichtigungen konnten nicht geändert werden.')
@@ -353,7 +357,7 @@ export default function App() {
         {!pushSupported() && <p className="sheet-caption">Auf dem iPhone öffnest du Ghosted dafür über das Homescreen-Icon.</p>}
         {panelError && <p role="alert" className="form-error">{panelError}</p>}
         {pushSupported()
-          ? <button className="button button-primary full" disabled={working} onClick={() => { void togglePush() }}>
+          ? <button className="button button-primary full" disabled={working || !pushRegistration} onClick={() => { void togglePush() }}>
             <Bell size={19} />{working ? 'Wird eingestellt …' : notifications ? 'Auf diesem Gerät ausschalten' : 'Auf diesem Gerät einschalten'}
           </button>
           : <button className="button button-secondary full" onClick={() => { void install() }}><Smartphone size={19} />Homescreen-Anleitung</button>}
