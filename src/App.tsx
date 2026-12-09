@@ -321,7 +321,7 @@ export default function App() {
       {toast && <div className="toast">{toast.tone === 'signal' ? <Bell size={18} /> : <Check size={18} />}<span>{toast.text}</span></div>}
     </div>
 
-    {panel && <Sheet key={panel} title={panelTitle[panel]} onClose={closePanel} dismissible={panel !== 'recovery' && !working}>
+    {panel && <Sheet key={panel} title={panelTitle[panel]} onClose={closePanel} dismissible={panel !== 'recovery' && (!working || panel === 'push')}>
       {panel === 'auth' && <AuthForm invited={!!inviteCode} onRegistered={code => { setRecovery(code); show('recovery') }} onLoggedIn={() => show(inviteCode ? 'join' : null)} />}
       {panel === 'recovery' && <RecoveryPanel code={recovery} onDone={() => show(inviteCode ? 'join' : null)} />}
       {panel === 'invite' && <InvitePanel />}
