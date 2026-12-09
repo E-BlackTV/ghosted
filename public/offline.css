@@ -1,0 +1,4 @@
+body { min-height: 100dvh; margin: 0; display: grid; place-items: center; background: #141512; color: #faf9ed; font: 16px system-ui, sans-serif }
+  main { width: min(80%, 24rem) }
+  img { border-radius: 20px }
+  a { display: inline-block; padding: 14px 18px; border-radius: 12px; background: #d3fb64; color: #161b0a; font-weight: 700 }
