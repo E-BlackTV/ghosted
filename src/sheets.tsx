@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowRight, Check, Copy, Ghost, Link2, LockKeyhole, Share2, Sparkles } from 'lucide-react'
-import { createInvite, liveAvailable, login, register } from './backend'
+import { createInvite, hosted, liveAvailable, login, register } from './backend'
 import { copyText } from './components'
 import { randomId, type Friend } from './model'
 
@@ -69,18 +69,19 @@ export function ScoreForm({ friend, sign, onSend }: {
   </form>
 }
 
-export function AuthForm({ invited, onRegistered, onLoggedIn }: {
+export function AuthForm({ invited, initialMode = 'new', onRegistered, onLoggedIn }: {
   invited: boolean
-  onRegistered: (code: string) => void
+  initialMode?: 'new' | 'login'
+  onRegistered: (code: string) => void | Promise<void>
   onLoggedIn: () => void
 }) {
-  const [mode, setMode] = useState<'new' | 'login'>('new')
+  const [mode, setMode] = useState<'new' | 'login'>(initialMode)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   if (!liveAvailable) return <div className="sheet-form">
-    <p className="sheet-caption">Die Demo ist direkt spielbar. Echte Einladungen und Live-Sync werden verfügbar, sobald der Online-Speicher eingerichtet ist.</p>
+    <p className="sheet-caption">Ghosted braucht einen eingerichteten Online-Speicher.</p>
   </div>
 
   async function submit(event: FormEvent) {
@@ -89,7 +90,7 @@ export function AuthForm({ invited, onRegistered, onLoggedIn }: {
     setBusy(true)
     setError('')
     try {
-      if (mode === 'new') onRegistered(await register(value.trim()))
+      if (mode === 'new') await onRegistered(await register(value.trim()))
       else {
         await login(value)
         onLoggedIn()
@@ -102,7 +103,13 @@ export function AuthForm({ invited, onRegistered, onLoggedIn }: {
   }
 
   return <form className="sheet-form" onSubmit={submit}>
-    <p className="sheet-caption">{invited ? 'Du hast eine Einladung. Mit einem Profil kannst du sie annehmen.' : 'Ein Name genügt. Dein Zugangscode bringt dich auch auf einem neuen Handy zurück.'}</p>
+    {mode === 'login'
+      ? <p className="sheet-caption">{hosted
+          ? 'Nutze deinen Zugangscode. Wenn du noch im Browser eingeloggt bist, findest du einen Einmalcode unter Profil → Gerät verbinden.'
+          : 'Dein Zugangscode öffnet dein bestehendes Profil.'}</p>
+      : <p className="sheet-caption">{invited
+          ? 'Du hast eine Einladung. Mit einem Profil kannst du sie annehmen.'
+          : 'Ein Name genügt. Mit deinem Zugangscode kannst du dein Profil später wieder öffnen.'}</p>}
     <div className="form-segment" role="group" aria-label="Profil">
       <button type="button" disabled={busy} aria-pressed={mode === 'new'} onClick={() => { setValue(''); setError(''); setMode('new') }}>Neues Profil</button>
       <button type="button" disabled={busy} aria-pressed={mode === 'login'} onClick={() => { setValue(''); setError(''); setMode('login') }}>Mit Code anmelden</button>
@@ -110,22 +117,24 @@ export function AuthForm({ invited, onRegistered, onLoggedIn }: {
     <label className="field-label" htmlFor="auth-input">{mode === 'new' ? 'Dein Name' : 'Dein Zugangscode'}</label>
     {mode === 'new'
       ? <input id="auth-input" disabled={busy} value={value} maxLength={24} placeholder="Wie nennen dich deine Leute?" autoComplete="nickname" required onChange={event => setValue(event.target.value)} />
-      : <input id="auth-input" disabled={busy} value={value} maxLength={42} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} required onChange={event => setValue(event.target.value)} />}
+      : <input id="auth-input" disabled={busy} value={value} maxLength={42} placeholder={hosted ? "Zugangscode oder Gerätecode" : "Zugangscode eingeben"} autoComplete="off" autoCapitalize="characters" spellCheck={false} required onChange={event => setValue(event.target.value)} />}
     {error && <p role="alert" className="form-error">{error}</p>}
     <button className="button button-primary full" disabled={busy || !value.trim()}>
-      {busy ? 'Einen Moment …' : mode === 'new' ? 'Profil erstellen' : 'Anmelden'}
+      {busy ? 'Einen Moment …' : mode === 'new' ? (invited ? 'Profil erstellen und Einladung annehmen' : 'Profil erstellen') : 'Anmelden'}
       <ArrowRight size={19} />
     </button>
   </form>
 }
 
-export function RecoveryPanel({ code, onDone }: { code: string; onDone: () => void }) {
+export function RecoveryPanel({ code, onDone, device = false, busy = false, error: serverError }: { code: string; onDone: () => void; device?: boolean; busy?: boolean; error?: string }) {
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   return <div className="sheet-form">
-    <p className="sheet-caption">Mit diesem Code meldest du dich wieder an. Speichere ihn privat, zum Beispiel im Passwortmanager.</p>
-    <input className="copy-field" aria-label="Zugangscode" value={code} readOnly onFocus={event => event.target.select()} />
-    {error && <p className="form-error" role="alert">{error}</p>}
+    <p className="sheet-caption">{device
+      ? 'Öffne Ghosted auf dem anderen Gerät oder über das Homescreen-Icon. Wähle Anmelden und füge diesen Einmalcode ein. Er gilt zehn Minuten.'
+      : 'Mit diesem Code meldest du dich wieder an. Speichere ihn privat, zum Beispiel im Passwortmanager.'}</p>
+    <input className="copy-field" aria-label={device ? 'Gerätecode' : 'Zugangscode'} value={code} readOnly onFocus={event => event.target.select()} />
+    {(error || serverError) && <p className="form-error" role="alert">{error || serverError}</p>}
     <div className="button-stack">
       <button className="button button-secondary full" onClick={async () => {
         try {
@@ -136,7 +145,7 @@ export function RecoveryPanel({ code, onDone }: { code: string; onDone: () => vo
           setError(message(issue))
         }
       }}>{copied ? <Check size={18} /> : <Copy size={18} />}{copied ? 'Kopiert' : 'Code kopieren'}</button>
-      <button className="button button-primary full" onClick={onDone}>Code gesichert <ArrowRight size={19} /></button>
+      <button className="button button-primary full" disabled={busy} onClick={onDone}>{device ? 'Fertig' : 'Code gesichert'} <ArrowRight size={19} /></button>
     </div>
   </div>
 }

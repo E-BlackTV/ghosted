@@ -10,7 +10,8 @@ import { BlobPreconditionFailedError, get, put } from '@vercel/blob'
 /** @typedef {{ issuer: string, redeemedBy?: string, expiresAt: number }} Invite */
 /** @typedef {{ accounts: Record<string, Account>, pairs: Pair[], invites: Record<string, Invite>,
  * events: (ScoreEvent & { nonce: string })[], journal: (CheckIn & { user: string, nonce: string })[],
- * statuses: Record<string, Status>, devices: Record<string, PushSubscription[]> }} State */
+ * statuses: Record<string, Status>, devices: Record<string, PushSubscription[]>,
+ * deviceCodes?: Record<string, { key: string, expiresAt: number }> }} State */
 
 const pathname = 'ghosted-v1.json'
 

@@ -22,6 +22,7 @@ export async function hostedRequest<T>(op: string, payload: Record<string, unkno
     body: JSON.stringify({ op, ...payload }),
     cache: 'no-store',
   }).catch(() => null)
+  if (op === 'board' && response?.status === 401) announceHostedSession(null)
   const data = await response?.json().catch(() => null)
   if (!response?.ok || !data) throw new Error(data?.error ?? 'Ghosted ist gerade nicht erreichbar.')
   return data as T
@@ -36,7 +37,10 @@ function announceHostedSession(id: string | null) {
   }
 }
 
-export function observeSession(onSession: (session: GhostSession | null) => void) {
+export function observeSession(
+  onSession: (session: GhostSession | null) => void,
+  onError: (message: string) => void,
+) {
   if (db) {
     const { data } = db.auth.onAuthStateChange((_event, session) => onSession(session))
     return () => data.subscription.unsubscribe()
@@ -54,17 +58,19 @@ export function observeSession(onSession: (session: GhostSession | null) => void
     const current = ++sequence
     void hostedRequest<{ id: string | null }>('session').then(
       result => { if (connected && current === sequence) toSession(result.id) },
-      () => { if (connected && current === sequence) toSession(null) },
+      () => { if (connected && current === sequence) onError('Deine Anmeldung konnte gerade nicht geprüft werden.') },
     )
   }
   const storageChanged = (event: StorageEvent) => { if (event.key === sessionStorageKey) refresh() }
   window.addEventListener(sessionEvent, apply)
   window.addEventListener('storage', storageChanged)
+  window.addEventListener('online', refresh)
   refresh()
   return () => {
     connected = false
     window.removeEventListener(sessionEvent, apply)
     window.removeEventListener('storage', storageChanged)
+    window.removeEventListener('online', refresh)
   }
 }
 
@@ -137,6 +143,11 @@ export async function login(code: string) {
     if (error.code === 'invalid_credentials') throw new Error('Dieser Zugangscode wurde nicht gefunden.')
     throw new Error('Anmeldung gerade nicht möglich. Prüfe deine Verbindung und versuch es erneut.')
   }
+}
+
+export async function createDeviceCode() {
+  const { data } = await hostedRequest<{ data: string }>('device-code')
+  return data
 }
 
 export async function loadBoard() {

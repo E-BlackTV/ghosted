@@ -80,41 +80,18 @@ svg { flex-shrink: 0; }
 .profile-button { border-radius: 50%; color: var(--muted); }
 .profile-button:has(.avatar) { padding: 3px; }
 .solid-icon { background: var(--lime); color: var(--ink); border-color: var(--lime); }
-.demo-banner {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 43px;
-  margin-bottom: 22px;
-  padding: 2px 6px 2px 9px;
-  border-radius: 13px;
-  border: 1px solid #333726;
-  background: #1c2016;
+.welcome-card {
+  margin: clamp(24px, 8vh, 68px) auto 0;
+  max-width: 460px;
+  padding: clamp(20px, 6vw, 36px);
+  display: grid;
+  gap: 18px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
 }
-.demo-mark {
-  flex: 0 0 auto;
-  border: 1px solid #4f592f;
-  border-radius: 6px;
-  padding: 1px 5px;
-  font: 500 10px/1.6 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: .045em;
-  color: #d7eda6;
-}
-.demo-caption { color: #b0b59f; font-size: 11px; }
-.demo-banner button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-  min-height: 40px;
-  padding-inline: 5px;
-  margin-left: auto;
-  color: var(--lime);
-  font-size: 12px;
-  white-space: nowrap;
-  font-weight: 790;
-}
+.welcome-card h1 { font-family: var(--display); font-size: clamp(30px, 7vw, 46px); line-height: 1; letter-spacing: -.05em; margin: 0; }
+.welcome-card > p { color: #b0b59f; font-size: 15px; line-height: 1.5; margin: 0; }
 .page-title {
   display: flex;
   align-items: center;
@@ -685,7 +662,6 @@ input.copy-field { font-family: var(--mono); font-size: 12px; letter-spacing: -.
   .masthead { margin-bottom: 15px; border-bottom: 1px solid #34382a; }
   .page-title { margin-bottom: 20px; }
   .page-title h1 { font-size: 63px; }
-  .demo-banner { margin-bottom: 25px; }
   .board-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 22px; align-items: start; }
   .activity-column { margin-top: 2px; }
   .score-card { min-height: 239px; }
@@ -704,7 +680,6 @@ input.copy-field { font-family: var(--mono); font-size: 12px; letter-spacing: -.
   .page-title h1 { font-size: 39px; }
   .score-content { padding-inline: 11px; }
   .score-mascot { right: -1%; }
-  .demo-caption { font-size: 10px; }
   .mood-options button { font-size: 9px; }
   .mood-options .face { width: 33px; height: 33px; }
 }

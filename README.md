@@ -11,11 +11,11 @@ npm ci
 npm run dev
 ```
 
-Ohne Supabase-Konfiguration startet die App mit der klickbaren Demo. Deren Daten liegen im Browser.
+Für Profile und Einladungen braucht Ghosted einen der unten beschriebenen Online-Speicher.
 
 ## Live-Betrieb auf Vercel
 
-Die öffentliche Version speichert Profile, Einladungen, Punkte und Check-ins in einem privaten Vercel-Blob-Speicher in Frankfurt. Geöffnete Boards gleichen sich ungefähr alle fünf Sekunden ab. Push wird nach einer Punkteänderung an angemeldete Geräte mit erteilter Berechtigung gesendet.
+Die öffentliche Version speichert Profile, Einladungen, Punkte und Check-ins in einem privaten Vercel-Blob-Speicher in Frankfurt. Geöffnete Boards gleichen sich ungefähr alle fünf Sekunden ab. Über **Profil → Gerät verbinden** erstellt ein bereits angemeldetes Profil einen zehn Minuten gültigen Einmalcode, etwa für den Wechsel vom Browser zur Homescreen-App. Push wird nach einer Punkteänderung an angemeldete Geräte mit erteilter Berechtigung gesendet.
 
 Ein privater Blob-Store liefert `BLOB_READ_WRITE_TOKEN` an das Vercel-Projekt. `VITE_GHOSTED_HOSTED=true` aktiviert diesen Betrieb. `GHOSTED_ROUND_KEY` ist ein zufälliges Server-Geheimnis zum Signieren der Sitzungen.
 
@@ -41,9 +41,9 @@ npm test          # WebKit und installiertes Chrome
 npm run test:db   # benötigt initdb, pg_ctl, psql und Python 3
 ```
 
-Die Browsertests emulieren die beiden Handy-Größen und prüfen die Demo, ihren Verlauf, den privaten Check-in und die PWA-Ressourcen. Der Datenbanktest nutzt eine temporäre PostgreSQL-Instanz mit einer kleinen Auth-Testumgebung. Er prüft mehrere Benutzer, Datenrechte, die erneute Annahme eines Links und doppelte Punkte-Anfragen.
+Die Browsertests emulieren die beiden Handy-Größen und prüfen den Einstieg und die PWA-Ressourcen. Der Live-Test deckt Einladung, Verlauf und Check-in ab. Der Datenbanktest nutzt eine temporäre PostgreSQL-Instanz mit einer kleinen Auth-Testumgebung. Er prüft mehrere Benutzer, Datenrechte, die erneute Annahme eines Links und doppelte Punkte-Anfragen.
 
-Der Live-Test braucht eine eingerichtete Instanz. Er legt zwei Testprofile an. Im Supabase-Betrieb kann der Test seine Profile mit `GHOSTED_TEST_SUPABASE_URL` und `GHOSTED_TEST_SUPABASE_SECRET` anschließend löschen.
+Der Live-Test braucht eine eingerichtete Instanz. Er legt zwei Testprofile an. Mit `GHOSTED_TEST_HOSTED=1` prüft er auch die Gerätecodes und die Behandlung einer unterbrochenen Sitzung. Im Supabase-Betrieb kann der Test seine Profile mit `GHOSTED_TEST_SUPABASE_URL` und `GHOSTED_TEST_SUPABASE_SECRET` anschließend löschen.
 
 ```sh
 GHOSTED_TEST_LIVE_URL=https://deine-test-instanz.example npm run test:live

@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
 import { waitUntil } from '@vercel/functions'
 import { changeRound, readRound } from '../server/round-store.js'
 import { notifyScore, validPushEndpoint } from '../server/notify.js'
@@ -9,7 +9,10 @@ import { notifyScore, validPushEndpoint } from '../server/notify.js'
 const cookie = '__Host-ghosted-round'
 const maxAge = 60 * 60 * 24 * 90
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
-const codePattern = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{24}$/
+const codeAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+const codePattern = new RegExp(`^[${codeAlphabet}]{24}$`)
+const deviceCodePattern = new RegExp(`^[${codeAlphabet}]{16}$`)
+const deviceCodeLifetime = 10 * 60_000
 const knownMoods = new Set(['great', 'good', 'okay', 'low', 'rough'])
 
 class RequestIssue extends Error {
@@ -97,8 +100,26 @@ function json(data, status = 200, setCookie) {
 
 /** @param {Record<string, unknown>} input @param {string | null} user */
 async function action(input, user) {
-  if (input.op === 'session') return json({ id: user })
+  if (input.op === 'session') {
+    if (!user) return json({ id: null })
+    const { state } = await readRound()
+    return state.accounts[user] ? json({ id: user }) : json({ id: null }, 200, sessionCookie('', 0))
+  }
   if (input.op === 'logout') return json({ id: null }, 200, sessionCookie('', 0))
+  if (input.op === 'login' && typeof input.code === 'string' && deviceCodePattern.test(input.code)) {
+    const key = createHash('sha256').update('ghosted-device:' + input.code).digest('hex')
+    const id = await changeRound(state => {
+      const match = Object.entries(state.deviceCodes ?? {}).find(([, device]) =>
+        device.key === key && device.expiresAt > Date.now(),
+      )
+      if (!match || !state.accounts[match[0]]) {
+        throw new RequestIssue('Dieser Gerätecode ist abgelaufen oder wurde schon verwendet.', 401)
+      }
+      delete state.deviceCodes?.[match[0]]
+      return match[0]
+    })
+    return json({ id }, 200, startSession(id))
+  }
   if (input.op === 'register' || input.op === 'login') {
     if (typeof input.code !== 'string' || !codePattern.test(input.code)) throw new RequestIssue('Prüfe deinen Zugangscode.')
     const key = createHash('sha256').update('ghosted-account:' + input.code).digest('hex')
@@ -130,6 +151,13 @@ async function action(input, user) {
   const result = await changeRound(state => {
     if (!state.accounts[me]) throw new RequestIssue('Melde dich bitte erneut an.', 401)
     switch (input.op) {
+      case 'device-code': {
+        const code = Array.from({ length: 16 }, () => codeAlphabet[randomInt(codeAlphabet.length)]).join('')
+        const key = createHash('sha256').update('ghosted-device:' + code).digest('hex')
+        state.deviceCodes ??= {}
+        state.deviceCodes[me] = { key, expiresAt: Date.now() + deviceCodeLifetime }
+        return { data: code.match(/.{4}/g)?.join('-') }
+      }
       case 'invite': {
         const now = Date.now()
         const active = Object.entries(state.invites).find(([, item]) => item.issuer === me && !item.redeemedBy && item.expiresAt > now)

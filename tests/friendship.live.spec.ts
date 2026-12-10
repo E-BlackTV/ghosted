@@ -6,7 +6,7 @@ const url = process.env.GHOSTED_TEST_LIVE_URL
 
 async function enroll(page: Page, name: string) {
   await page.getByLabel('Dein Name').fill(name)
-  await page.getByRole('button', { name: 'Profil erstellen' }).click()
+  await page.getByRole('button', { name: /Profil erstellen/ }).click()
   const code = await page.getByLabel('Zugangscode', { exact: true }).inputValue()
   await page.getByRole('button', { name: 'Code gesichert' }).click()
   return code
@@ -43,25 +43,40 @@ test('Freundschaft, Punkte live in beide Richtungen, Check-in und erneute Anmeld
       if (process.env.GHOSTED_TEST_IDS_FILE) await appendFile(process.env.GHOSTED_TEST_IDS_FILE, id + '\n', { mode: 0o600 })
     }
   }
+  const hosted = process.env.GHOSTED_TEST_HOSTED === '1'
   const suffix = Date.now().toString().slice(-5)
   const firstProfile = `Prüfprofil 1 ${suffix}`
   const secondProfile = `Prüfprofil 2 ${suffix}`
 
   try {
+    if (hosted) {
+      // A failed session check must stay distinguishable from a signed-out visitor.
+      let failedSessionCheck = false
+      await a.route('**/api/round', route => {
+        if (!failedSessionCheck && route.request().postDataJSON()?.op === 'session') {
+          failedSessionCheck = true
+          return route.fulfill({ status: 503, json: { error: 'Vorübergehend offline' } })
+        }
+        return route.continue()
+      })
+    }
     await a.goto(url!)
-    await a.getByRole('button', { name: 'Echte Runde', exact: true }).click()
+    if (hosted) {
+      await expect(a.getByRole('alert')).toContainText('Deine Anmeldung konnte gerade nicht geprüft werden.')
+      await expect(a.getByText('Demo', { exact: true })).toHaveCount(0)
+      await a.getByRole('button', { name: 'Erneut versuchen', exact: true }).click()
+      await a.unroute('**/api/round')
+    }
     await enroll(a, firstProfile)
     await rememberUser(a)
-    await a.getByRole('button', { name: 'Freund einladen' }).click()
     const invitation = await a.getByLabel('Einladungslink').inputValue()
     expect(invitation).toContain('#einladung=')
     await a.getByRole('button', { name: 'Schließen' }).click()
 
     await b.goto(invitation)
-    await b.getByRole('button', { name: 'Weiter zum Profil' }).click()
+    await expect(b.getByRole('heading', { name: 'Du bist eingeladen.' })).toBeVisible()
     const code = await enroll(b, secondProfile)
     await rememberUser(b)
-    await b.getByRole('button', { name: 'Einladung annehmen' }).click()
     await expect(a.getByText(secondProfile, { exact: true })).toBeVisible({ timeout: 20_000 })
     await expect(b.getByText(firstProfile, { exact: true })).toBeVisible()
     await expect(a.getByText('Live', { exact: true })).toBeVisible({ timeout: 12_000 })
@@ -104,12 +119,36 @@ test('Freundschaft, Punkte live in beide Richtungen, Check-in und erneute Anmeld
     await expect(a.getByText('Geteilter Beispielstatus')).toBeVisible({ timeout: 12_000 })
     await expect(a.getByText('Private QA Notiz')).toHaveCount(0)
 
+    if (hosted) {
+      await b.getByRole('button', { name: 'Profil öffnen' }).click()
+      await b.getByRole('button', { name: 'Gerät verbinden', exact: true }).click()
+      const deviceCode = await b.getByLabel('Gerätecode', { exact: true }).inputValue()
+      await b.getByRole('button', { name: 'Fertig', exact: true }).click()
+      const device = await safari.newPage({ ...devices['iPhone 16 Pro'], viewport: { width: 402, height: 874 } })
+      device.setDefaultTimeout(15_000)
+      try {
+        await device.goto(new URL('/#anmelden', url).href)
+        await device.getByLabel('Dein Zugangscode', { exact: true }).fill(deviceCode)
+        await device.getByRole('main').getByRole('button', { name: 'Anmelden', exact: true }).click()
+        await expect(device.getByText(firstProfile, { exact: true })).toBeVisible()
+        await device.getByRole('button', { name: 'An dich' }).click()
+        await expect(device.getByTestId('score-value')).toContainText('75')
+        expect(await currentUserId(device)).toBe(await currentUserId(b))
+
+        const replay = await device.request.post(new URL('/api/round', url).href, {
+          data: { op: 'login', code: deviceCode.replaceAll('-', '') },
+        })
+        expect(replay.status()).toBe(401)
+      } finally {
+        await device.close()
+      }
+    }
+
     await b.getByRole('button', { name: 'Profil öffnen' }).click()
     await b.getByRole('button', { name: 'Abmelden' }).click()
-    await b.getByRole('button', { name: 'Echte Runde', exact: true }).click()
     await b.getByRole('button', { name: 'Mit Code anmelden' }).click()
     await b.getByLabel('Dein Zugangscode', { exact: true }).fill(code)
-    await b.getByRole('button', { name: 'Anmelden', exact: true }).click()
+    await b.getByRole('main').getByRole('button', { name: 'Anmelden', exact: true }).click()
     await expect(b.getByText(firstProfile, { exact: true })).toBeVisible()
     await b.getByRole('button', { name: 'An dich' }).click()
     await expect(b.getByTestId('score-value')).toContainText('75')

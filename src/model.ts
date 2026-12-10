@@ -64,33 +64,3 @@ export function randomId() {
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
-
-export function demoBoard(): Board {
-  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
-  const profile = { id: 'you', name: 'Du', avatar: 0 }
-  const friend = { id: 'demo-contact', name: 'Demo-Kontakt', avatar: 1 }
-  const entries = [
-    { delta: 100, reason: 'Ein frecher Kommentar.', minutes: 12, incoming: false },
-    { delta: -25, reason: 'Eine nette Nachricht.', minutes: 180, incoming: false },
-    { delta: 50, reason: 'Ein frecher Witz.', minutes: 680, incoming: false },
-    { delta: 50, reason: 'Zu viele Memes.', minutes: 1410, incoming: true },
-    { delta: 115, reason: 'Hat die Nachricht übersehen.', minutes: 1780, incoming: false },
-  ]
-  return {
-    profile,
-    friends: [{
-      id: 'demo-pair',
-      profile: friend,
-      outgoing: 240,
-      incoming: 50,
-      status: { mood: 'good', note: 'Heute ganz entspannt.', created_at: ago(80) },
-    }],
-    events: entries.map(({ delta, reason, minutes, incoming }, index) => ({
-      id: `demo-${index}`, friendship_id: 'demo-pair',
-      actor_id: incoming ? friend.id : profile.id, target_id: incoming ? profile.id : friend.id,
-      delta, reason, created_at: ago(minutes),
-    })),
-    journal: [],
-    status: null,
-  }
-}
