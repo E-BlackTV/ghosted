@@ -62,6 +62,13 @@ export function Sheet({ title, children, onClose, dismissible = true }: {
   </dialog>
 }
 
+export function SignalArt() {
+  return <div className="signal-art" aria-hidden="true">
+    <i /><i /><i /><i />
+    <img src="/ghost.webp" alt="" width="210" height="210" />
+  </div>
+}
+
 export function ScoreCard({ friend, direction, onDirection, onExplain }: {
   friend: Friend
   direction: 'outgoing' | 'incoming'
@@ -71,11 +78,9 @@ export function ScoreCard({ friend, direction, onDirection, onExplain }: {
   const points = friend[direction]
   const width = number(Math.abs(points)).length + (points < 0 ? 1 : 0)
   const size = width > 7 ? ' long-score' : width > 4 ? ' medium-score' : ''
-  return <section className="score-card" aria-label="Ghosting-Stand">
-    <div className="score-rings" aria-hidden="true" />
-    <span className="score-spark score-spark-large" aria-hidden="true">✦</span>
-    <span className="score-spark score-spark-small" aria-hidden="true">✧</span>
-    <img src="/ghost.webp" className="score-mascot" alt="" fetchPriority="high" />
+  return <section className="score-card" data-direction={direction} aria-label="Ghosting-Stand">
+    <SignalArt />
+    <div key={direction + ':' + points} className="score-wave" aria-hidden="true" />
     <div className="score-content">
       <div className="score-switch" role="group" aria-label="Richtung">
         <button type="button" aria-pressed={direction === 'outgoing'} onClick={() => onDirection('outgoing')}><ArrowUpRight size={14} /> Von dir</button>

@@ -107,9 +107,7 @@ export function AuthForm({ invited, initialMode = 'new', onRegistered, onLoggedI
       ? <p className="sheet-caption">{hosted
           ? 'Nutze deinen Zugangscode. Wenn du noch im Browser eingeloggt bist, findest du einen Einmalcode unter Profil → Gerät verbinden.'
           : 'Dein Zugangscode öffnet dein bestehendes Profil.'}</p>
-      : <p className="sheet-caption">{invited
-          ? 'Du hast eine Einladung. Mit einem Profil kannst du sie annehmen.'
-          : 'Ein Name genügt. Mit deinem Zugangscode kannst du dein Profil später wieder öffnen.'}</p>}
+      : null}
     <div className="form-segment" role="group" aria-label="Profil">
       <button type="button" disabled={busy} aria-pressed={mode === 'new'} onClick={() => { setValue(''); setError(''); setMode('new') }}>Neues Profil</button>
       <button type="button" disabled={busy} aria-pressed={mode === 'login'} onClick={() => { setValue(''); setError(''); setMode('login') }}>Mit Code anmelden</button>

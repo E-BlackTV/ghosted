@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, BookHeart, ChevronRight, Ghost, Heart, LockKeyhole, Plus, SmilePlus, UserRoundPlus, UsersRound } from 'lucide-react'
-import { Avatar, EmptyState, EventList, MoodFace, ScoreCard } from './components'
+import { Avatar, EmptyState, EventList, MoodFace, ScoreCard, SignalArt } from './components'
 import { moods, number, randomId, relativeTime, type Board, type Friend, type Mood } from './model'
 
 export function BoardView({ board, friend, onFriends, onInvite, onHistory, onJournal, onScore, onExplain, connection }: {
@@ -42,7 +42,7 @@ export function BoardView({ board, friend, onFriends, onInvite, onHistory, onJou
             </div>
           </>
           : <div className="empty-board">
-            <img src="/ghost.webp" alt="" />
+            <SignalArt />
             <div>
               <h2>Wer ist dein Ghost?</h2>
               <p>Lad jemanden ein und startet bei 0 G.</p>

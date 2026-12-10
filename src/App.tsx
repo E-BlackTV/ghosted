@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, Bell, Check, ChevronRight, CircleHelp, Download, Ghost, Heart, KeyRound, LogOut, Smartphone, UserRound, UserRoundPlus, UsersRound } from 'lucide-react'
 import { acceptInvite, createDeviceCode, hideStatus, hosted, liveAvailable, observeSession, pendingInvite, saveCheckIn, sendScore, signOut, type GhostSession } from './backend'
-import { Avatar, MoodFace, Sheet } from './components'
+import { Avatar, MoodFace, Sheet, SignalArt } from './components'
 import { moods, relativeTime, signed, type Friend, type Mood } from './model'
 import { disablePush, enablePush, pushConfigured, pushEnabled, pushSupported } from './push'
 import { AuthForm, ExplainPanel, InvitePanel, RecoveryPanel, ScoreForm } from './sheets'
@@ -19,12 +19,17 @@ type Tab = typeof tabs[number]['id']
 type Panel = 'login' | 'recovery' | 'device' | 'invite' | 'join' | 'plus' | 'minus' | 'settings' | 'install' | 'explain' | 'status' | 'push'
 type InstallPrompt = Event & { prompt: () => Promise<unknown>; userChoice: Promise<{ outcome: string }> }
 
+function shortcutTab(hash: string): Tab | undefined {
+  if (hash === '#verlauf') return 'history'
+  if (hash === '#check-in') return 'journal'
+}
+
 export default function App() {
   const [session, setSession] = useState<GhostSession | null | undefined>(liveAvailable ? undefined : null)
   const [sessionIssue, setSessionIssue] = useState('')
   const [sessionCheck, setSessionCheck] = useState(0)
   const [loginRequested, setLoginRequested] = useState(() => location.hash === '#anmelden')
-  const [tab, setTab] = useState<Tab>(() => location.hash === '#verlauf' ? 'history' : 'board')
+  const [tab, setTab] = useState<Tab>(() => shortcutTab(location.hash) ?? 'board')
   const [selectedId, setSelectedId] = useState('')
   const [inviteCode, setInviteCode] = useState(pendingInvite)
   const [panel, setPanel] = useState<Panel | null>(() => pendingInvite() ? 'join' : null)
@@ -75,9 +80,10 @@ export default function App() {
       const code = pendingInvite()
       setInviteCode(code)
       if (location.hash === '#anmelden') setLoginRequested(true)
-      if (location.hash === '#verlauf') {
-        setTab('history')
-        setUnread(false)
+      const shortcut = shortcutTab(location.hash)
+      if (shortcut) {
+        setTab(shortcut)
+        if (shortcut === 'history') setUnread(false)
         window.scrollTo({ top: 0 })
       }
       if (code) {
@@ -215,7 +221,7 @@ export default function App() {
     if (!selected) return
     await sendScore(selected.id, points, reason, nonce)
     await live.reload()
-    if (typeof navigator.vibrate === 'function') navigator.vibrate(12)
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(points > 0 ? [14, 35, 18] : 12)
     show(null)
     notify(`${signed(points)} G für ${selected.profile.name}`)
   }
@@ -298,8 +304,9 @@ export default function App() {
       </button>
     </header>
 
-    <main id="main-content">
+    <main id="main-content" key={tab} className="page-enter">
       {session === null && <section className="welcome-card" aria-labelledby="welcome-title">
+        <div className="welcome-visual"><SignalArt /></div>
         <h1 id="welcome-title">{inviteCode ? 'Du bist eingeladen.' : 'Willkommen bei Ghosted.'}</h1>
         <p>{inviteCode ? 'Gib deinen Namen ein und verbinde dich direkt.' : 'Erstelle dein Profil und teile einen Link mit deinem Lieblingsmenschen.'}</p>
         <AuthForm key={panel === 'login' ? 'login' : 'entry'} invited={!!inviteCode} initialMode={panel === 'login' ? 'login' : 'new'}
@@ -324,7 +331,8 @@ export default function App() {
       {board && tab === 'journal' && <JournalView board={board} onSave={checkIn} onHide={removeStatus} />}
     </main>
 
-    {session && <nav className="tab-bar" aria-label="Navigation">
+    {session && <nav className="tab-bar" data-tab={tab} aria-label="Navigation">
+      <span className="tab-indicator" aria-hidden="true" />
       {tabs.map(({ id, title, icon: Icon }) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
         <span className="tab-icon"><Icon size={21} strokeWidth={2} />{id === 'history' && unread && <i className="tab-unread" />}</span>
         <span>{title}</span>
@@ -403,7 +411,7 @@ export default function App() {
           ? <p className="sheet-caption">Ghosted ist bereits als Homescreen-App geöffnet.</p>
           : <ul className="install-list">
             <li><strong>iPhone · Safari</strong><span>Teilen → Zum Home-Bildschirm → Hinzufügen.</span></li>
-            <li><strong>Nothing · Chrome</strong><span>Drei-Punkte-Menü → Zum Startbildschirm hinzufügen → Installieren.</span></li>
+            <li><strong>Nothing · Chrome</strong><span>Drei-Punkte-Menü → Zum Startbildschirm hinzufügen → Installieren. Halte danach das App-Icon für die Schnellzugriffe gedrückt.</span></li>
           </ul>}
       </div>}
     </Sheet>}

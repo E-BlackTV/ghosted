@@ -10,6 +10,10 @@ test('Startseite zeigt Onboarding ohne Beispieldaten', async ({ page }) => {
 test('Einladungslink öffnet den geführten Einstieg', async ({ page, request }) => {
   await page.goto('/#einladung=11111111-1111-4111-8111-111111111111')
   await expect(page.getByRole('heading', { name: 'Du bist eingeladen.' })).toBeVisible()
-  expect((await request.get('/manifest.webmanifest')).ok()).toBe(true)
+  const manifest = await (await request.get('/manifest.webmanifest')).json()
+  expect(manifest.shortcuts).toEqual([
+    { name: 'Verlauf', url: '/#verlauf' },
+    { name: 'Check-in', url: '/#check-in' },
+  ])
   expect((await request.get('/sw.js')).ok()).toBe(true)
 })
